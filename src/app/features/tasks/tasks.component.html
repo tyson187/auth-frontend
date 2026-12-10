@@ -1,0 +1,257 @@
+<div class="app-shell">
+    <header class="topbar">
+        <div class="topbar-left">
+            <a class="brand-title" routerLink="/tasks">Task Management</a>
+            <nav class="nav-links">
+                <a class="nav-link" routerLink="/dashboard">Overview</a>
+                <a class="nav-link active" routerLink="/tasks">Tasks</a>
+                @if (isAdmin()) {
+                <a class="nav-link" routerLink="/users">User Management</a>
+                }
+            </nav>
+        </div>
+
+        @if (currentUser(); as user) {
+        <div class="topbar-right">
+            <span class="user-meta">
+                {{ user.name }} · <strong>{{ user.role }}</strong>
+            </span>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="logout()">
+                Logout
+            </button>
+        </div>
+        }
+    </header>
+
+    <main class="page-container">
+        <h1 class="page-heading">Task Management</h1>
+
+        @if (feedbackBanner(); as banner) {
+        <div class="banner-success">{{ banner }}</div>
+        }
+
+        <section class="card">
+            <div class="card-header-row">
+                <div>
+                    <h2 class="card-title">All Tasks</h2>
+                    <div class="stats-line">
+                        {{ totalCount }} Total · {{ pendingCount }} Pending · {{ doneCount }} Done · {{ disabledCount }}
+                        Disabled
+                    </div>
+                </div>
+
+                <div class="header-actions">
+                    <button type="button" class="btn btn-primary" (click)="openCreateForm()">
+                        + New Task
+                    </button>
+                    <button type="button" class="btn btn-secondary" [disabled]="summarizing()"
+                        (click)="summarizeWithAi()">
+                        {{ summarizing() ? 'Summarizing...' : 'Summarize with AI' }}
+                    </button>
+                    <button type="button" class="btn btn-secondary" [disabled]="refreshing()" (click)="refresh()">
+                        {{ refreshing() ? 'Refreshing...' : 'Refresh' }}
+                    </button>
+                </div>
+            </div>
+
+            <!-- Inline Create / Edit Form -->
+            @if (formOpen()) {
+            <div class="form-panel">
+                <h3 class="panel-title">
+                    {{ editingTaskId() !== null ? 'Edit Task' : 'Create New Task' }}
+                </h3>
+
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label class="field-label" for="task-title">Title</label>
+                        <input id="task-title" class="input" type="text" [(ngModel)]="draftTitle"
+                            placeholder="Complete Module 10 lab" />
+                    </div>
+
+                    <div class="form-field">
+                        <label class="field-label" for="task-priority">Priority</label>
+                        <select id="task-priority" class="select" [(ngModel)]="draftPriority">
+                            <option value="Low">Low</option>
+                            <option value="Medium">Medium</option>
+                            <option value="High">High</option>
+                        </select>
+                    </div>
+
+                    <div class="form-field">
+                        <label class="field-label" for="task-due">Due Date (optional)</label>
+                        <input id="task-due" class="input" type="date" [(ngModel)]="draftDueDate" />
+                    </div>
+
+                    @if (isAdmin()) {
+                    <div class="form-field">
+                        <label class="field-label" for="task-assignee">Assign To</label>
+                        <select id="task-assignee" class="select" [(ngModel)]="draftAssigneeId">
+                            @for (u of assignees(); track u.id) {
+                            <option [value]="u.id">{{ u.label }}</option>
+                            }
+                        </select>
+                    </div>
+                    }
+                </div>
+
+                <div class="form-field" style="margin-bottom: 14px;">
+                    <label class="field-label" for="task-desc">Description (optional)</label>
+                    <textarea id="task-desc" class="textarea" rows="3" [(ngModel)]="draftDescription"
+                        placeholder="Add task details..."></textarea>
+                </div>
+
+                <div class="row-gap">
+                    <button type="button" class="btn btn-primary" (click)="saveTask()">
+                        {{ editingTaskId() !== null ? 'Save Changes' : 'Create Task' }}
+                    </button>
+                    <button type="button" class="btn btn-secondary" (click)="closeForm()">
+                        Cancel
+                    </button>
+                </div>
+            </div>
+            }
+
+            <!-- Search & Filter Toolbar -->
+            <div class="filter-bar">
+                <input class="input search-input" type="text" [ngModel]="searchQuery()"
+                    (ngModelChange)="searchQuery.set($event)" placeholder="Search tasks..." />
+
+                <div class="segmented-group">
+                    <button type="button" class="btn btn-sm" [class.btn-primary]="statusFilter() === 'All'"
+                        [class.btn-secondary]="statusFilter() !== 'All'" (click)="statusFilter.set('All')">
+                        All
+                    </button>
+                    <button type="button" class="btn btn-sm" [class.btn-primary]="statusFilter() === 'Pending'"
+                        [class.btn-secondary]="statusFilter() !== 'Pending'" (click)="statusFilter.set('Pending')">
+                        Pending
+                    </button>
+                    <button type="button" class="btn btn-sm" [class.btn-primary]="statusFilter() === 'Done'"
+                        [class.btn-secondary]="statusFilter() !== 'Done'" (click)="statusFilter.set('Done')">
+                        Done
+                    </button>
+                </div>
+
+                <select class="select select-compact" [ngModel]="priorityFilter()"
+                    (ngModelChange)="priorityFilter.set($event)">
+                    <option value="All">All Priorities</option>
+                    <option value="Low">Low</option>
+                    <option value="Medium">Medium</option>
+                    <option value="High">High</option>
+                </select>
+
+                @if (isAdmin()) {
+                <select class="select select-compact" [ngModel]="userFilter()" (ngModelChange)="userFilter.set($event)">
+                    <option value="All">All Users</option>
+                    @for (u of assignees(); track u.id) {
+                    <option [value]="u.id">{{ u.label }}</option>
+                    }
+                </select>
+                }
+
+                @if (isAdmin()) {
+                <select class="select select-compact" [ngModel]="stateFilter()"
+                    (ngModelChange)="stateFilter.set($event)">
+                    <option value="All">All States</option>
+                    <option value="Active">Active</option>
+                    <option value="Disabled">Disabled</option>
+                </select>
+                }
+            </div>
+
+            <!-- AI Summary Box -->
+            @if (aiSummary(); as summary) {
+            <div class="ai-panel">
+                <div class="ai-header">
+                    <div>
+                        <h3 class="panel-title" style="margin: 0;">AI Task Summary</h3>
+                        <div class="ai-meta">{{ summary.metaLine }}</div>
+                    </div>
+                    <div class="row-gap">
+                        <button type="button" class="btn btn-secondary btn-sm" (click)="summarizeWithAi()">
+                            Refresh Summary
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" (click)="dismissSummary()">
+                            Dismiss
+                        </button>
+                    </div>
+                </div>
+
+                <p class="ai-line"><strong>Overview:</strong> {{ summary.overview }}</p>
+                <p class="ai-line"><strong>Priority Focus:</strong> {{ summary.priorityFocus }}</p>
+                <p class="ai-line" style="margin-bottom: 0;"><strong>Next Step Idea:</strong> {{ summary.nextStep }}</p>
+            </div>
+            }
+
+            <!-- Tasks Table -->
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Task</th>
+                            @if (isAdmin()) {
+                            <th>Assignee</th>
+                            }
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th>Due</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (t of filteredTasks(); track t.id) {
+                        <tr [class.row-disabled]="!!t.disabled">
+                            <td class="id-cell">#{{ t.id }}</td>
+                            <td>
+                                <div class="task-title">{{ t.title }}</div>
+                                @if (t.description) {
+                                <div class="task-desc">{{ t.description }}</div>
+                                }
+                            </td>
+                            @if (isAdmin()) {
+                            <td>
+                                <div class="assignee-name">{{ t.assigneeName }}</div>
+                                <div class="assignee-email">{{ t.assigneeEmail }}</div>
+                            </td>
+                            }
+                            <td>
+                                <span class="badge badge-neutral">{{ t.priority }}</span>
+                            </td>
+                            <td>
+                                <span class="badge" [class.badge-success]="t.status === 'Done'"
+                                    [class.badge-warn]="t.status !== 'Done'">
+                                    {{ t.status }}
+                                </span>
+                                @if (isAdmin() && t.disabled) {
+                                <span class="badge badge-danger" style="margin-left: 4px;">Disabled</span>
+                                }
+                            </td>
+                            <td class="muted-cell">{{ t.dueDate || '—' }}</td>
+                            <td>
+                                <div class="row-gap">
+                                    <button type="button" class="btn btn-secondary btn-sm" (click)="toggleDone(t)">
+                                        {{ t.status === 'Done' ? 'Reopen' : 'Mark Done' }}
+                                    </button>
+                                    <button type="button" class="btn btn-secondary btn-sm" (click)="openEditForm(t)">
+                                        Edit
+                                    </button>
+                                    @if (isAdmin()) {
+                                    <button type="button" class="btn btn-secondary btn-sm" (click)="toggleDisabled(t)">
+                                        {{ t.disabled ? 'Enable' : 'Disable' }}
+                                    </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                        } @empty {
+                        <tr>
+                            <td [attr.colspan]="isAdmin() ? 7 : 6" class="empty-cell">No tasks match your current
+                                filters.</td>
+                        </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>

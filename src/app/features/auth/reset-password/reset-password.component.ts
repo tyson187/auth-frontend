@@ -9,7 +9,8 @@ import { AuthService } from '../../../core/services/auth.service';
     selector: 'app-reset-password',
     standalone: true,
     imports: [CommonModule, ReactiveFormsModule, RouterLink],
-    templateUrl: './reset-password.component.html'
+    templateUrl: './reset-password.component.html',
+    styleUrl: './reset-password.component.css'
 })
 export class ResetPasswordComponent implements OnInit {
     private fb = inject(FormBuilder);
@@ -58,7 +59,7 @@ export class ResetPasswordComponent implements OnInit {
 
 
         if (newPassword !== confirmPassword) {
-            this.authService['errorSignal'].set('Passwords do not match');
+            this.authService.setError('Passwords do not match');
             return;
         }
 

@@ -12,6 +12,8 @@ export interface User {
     email: string;
     isActive: boolean;
     createdAt: string;
+    role?: 'User' | 'Admin';
+    age?: number;
 }
 
 
@@ -69,7 +71,7 @@ export class AuthService {
     currentToken = computed(() => this.tokenSignal());
     isLoading = computed(() => this.loadingSignal());
     error = computed(() => this.errorSignal());
-
+    isAdmin = computed(() => this.currentUserSignal()?.role?.toLowerCase() === 'admin');
 
     // === METHODS ===
 
@@ -141,31 +143,68 @@ export class AuthService {
 
 
     forgotPassword(email: string): Observable<{ message: string }> {
+        this.loadingSignal.set(true);
+        this.errorSignal.set(null);
+
+
         return this.http.post<ApiResponse<null>>(
             `${this.apiUrl}/auth/forgot-password`,
             { email }
         ).pipe(
-            map(response => ({
-                message: response.message || 'Reset link sent'
-            }))
+            tap({
+                next: () => this.loadingSignal.set(false),
+                error: (error) => {
+                    this.loadingSignal.set(false);
+                    this.errorSignal.set(error.error?.error?.message || 'Unable to send reset link');
+                }
+            }),
+            map(response => {
+                this.loadingSignal.set(false);
+                return { message: response.message || 'Reset link sent' };
+            })
         );
     }
 
 
     resetPassword(token: string, newPassword: string): Observable<{ message: string }> {
+        this.loadingSignal.set(true);
+        this.errorSignal.set(null);
+
+
         return this.http.post<ApiResponse<null>>(
             `${this.apiUrl}/auth/reset-password`,
             { token, newPassword }
         ).pipe(
-            map(response => ({
-                message: response.message || 'Password reset successful'
-            }))
+            tap({
+                next: () => this.loadingSignal.set(false),
+                error: (error) => {
+                    this.loadingSignal.set(false);
+                    this.errorSignal.set(error.error?.error?.message || 'Password reset failed');
+                }
+            }),
+            map(response => {
+                this.loadingSignal.set(false);
+                return { message: response.message || 'Password reset successful' };
+            })
         );
+    }
+
+
+    setError(message: string | null): void {
+        this.errorSignal.set(message);
     }
 
 
     getCurrentUser(): Observable<User> {
         return this.http.get<ApiResponse<User>>(`${this.apiUrl}/auth/me`).pipe(
+            tap({
+                next: (response) => {
+                    if (response.success && response.data) {
+                        this.currentUserSignal.set(response.data);
+                        localStorage.setItem('current_user', JSON.stringify(response.data));
+                    }
+                }
+            }),
             map(response => response.data!)
         );
     }
@@ -203,6 +242,13 @@ export class AuthService {
 
     private getStoredUser(): User | null {
         const stored = localStorage.getItem('current_user');
-        return stored ? JSON.parse(stored) : null;
+        if (!stored) return null;
+
+        try {
+            return JSON.parse(stored) as User;
+        } catch {
+            localStorage.removeItem('current_user');
+            return null;
+        }
     }
 }

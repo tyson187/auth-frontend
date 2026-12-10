@@ -1,36 +1,78 @@
-<div class="dashboard">
-    <header class="dashboard-header">
-        <h1>Dashboard</h1>
+<div class="app-shell">
+    <header class="topbar">
+        <div class="topbar-left">
+            <a class="brand-title" routerLink="/dashboard">Dashboard</a>
+            <nav class="nav-links">
+                <a class="nav-link active" routerLink="/dashboard">Overview</a>
+                <a class="nav-link" routerLink="/tasks">Tasks</a>
+                @if (isAdmin()) {
+                <a class="nav-link" routerLink="/users">User Management</a>
+                }
+            </nav>
+        </div>
 
         @if (currentUser(); as user) {
-        <div class="user-info">
-            <span>Welcome, {{ user.name }}!</span>
-            <button (click)="logout()" class="btn btn-secondary">
+        <div class="topbar-right">
+            <span class="user-meta">
+                {{ user.name }} · <strong>{{ user.role }}</strong>
+            </span>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="logout()">
                 Logout
             </button>
         </div>
         }
     </header>
 
+    <main class="page-container">
+        <h1 class="page-heading">Dashboard</h1>
 
-    <main class="dashboard-content">
-        <div class="welcome-card">
-            <h2>Welcome to Your Dashboard</h2>
+        <section class="card">
+            <h2 class="card-title">Welcome to Your Dashboard</h2>
+
             @if (currentUser(); as user) {
-            <p>You are logged in as <strong>{{ user.email }}</strong></p>
-            <p>Account created: {{ user.createdAt | date:'medium' }}</p>
+            <p class="card-subtitle">
+                You are logged in as <strong>{{ user.email }}</strong>
+            </p>
+
+            <div class="meta-list">
+                <div><strong>Role:</strong> {{ user.role }}</div>
+                @if (user.age !== undefined && user.age !== null) {
+                <div><strong>Age:</strong> {{ user.age }}</div>
+                }
+                <div><strong>Account created:</strong> {{ user.createdAt | date:'medium' }}</div>
+            </div>
             }
-        </div>
 
+            <div class="action-row">
+                <a class="btn btn-primary" routerLink="/tasks">Open Tasks</a>
+                <button type="button" class="btn btn-secondary" [disabled]="verifyingSession()"
+                    (click)="verifySession()">
+                    {{ verifyingSession() ? 'Verifying...' : 'Verify Session (/api/auth/me)' }}
+                </button>
+                @if (isAdmin()) {
+                <a class="btn btn-secondary" routerLink="/users">Manage Users</a>
+                }
+            </div>
 
-        <div class="info-card">
-            <h3>Your Authentication Status</h3>
-            <ul>
-                <li>✓ JWT Token stored securely</li>
-                <li>✓ Email verified</li>
-                <li>✓ Protected routes working</li>
-                <li>✓ Automatic token attachment</li>
+            @if (sessionVerified()) {
+            <div class="banner-success">
+                Session verified with /api/auth/me
+            </div>
+            }
+
+            @if (feedbackMessage(); as message) {
+            <div class="banner-error">{{ message }}</div>
+            }
+        </section>
+
+        <section class="card">
+            <h3 class="section-title">Your Authentication Status</h3>
+            <ul class="status-list">
+                <li><span class="check">✓</span> JWT Token stored in reactive Signal memory</li>
+                <li><span class="check">✓</span> Email verified</li>
+                <li><span class="check">✓</span> Protected routes enforced by Auth &amp; Admin Guards</li>
+                <li><span class="check">✓</span> Automatic Bearer token attachment via Interceptor</li>
             </ul>
-        </div>
+        </section>
     </main>
 </div>

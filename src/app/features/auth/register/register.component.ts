@@ -49,7 +49,7 @@ export class RegisterComponent {
 
 
         if (password !== confirmPassword) {
-            this.authService['errorSignal'].set('Passwords do not match');
+            this.authService.setError('Passwords do not match');
             return;
         }
 
